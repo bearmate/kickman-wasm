@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>KickMan Login</title>
+
+        <style>
+            html,
+            body {
+                min-height: 100%;
+                margin: 0;
+            }
+
+            body {
+                display: grid;
+                place-items: center;
+                font-family: system-ui, sans-serif;
+                background: #f4f4f4;
+            }
+
+            main {
+                width: min(22rem, calc(100% - 3rem));
+                padding: 2rem;
+                border-radius: 0.75rem;
+                background: white;
+                box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 10%);
+            }
+
+            form {
+                display: grid;
+                gap: 1rem;
+            }
+
+            label {
+                display: grid;
+                gap: 0.35rem;
+            }
+
+            input,
+            button {
+                box-sizing: border-box;
+                width: 100%;
+                padding: 0.75rem;
+                font: inherit;
+            }
+
+            .error {
+                color: #a00000;
+            }
+        </style>
+    </head>
+
+    <body>
+        <main>
+            <h1>KickMan</h1>
+
+            <!--ERROR-->
+
+            <form method="post" action="/login">
+                <label>
+                    Username
+                    <input
+                        name="username"
+                        autocomplete="username"
+                        required
+                        autofocus
+                    />
+                </label>
+
+                <label>
+                    Password
+                    <input
+                        type="password"
+                        name="password"
+                        autocomplete="current-password"
+                        required
+                    />
+                </label>
+
+                <button type="submit">Sign in</button>
+            </form>
+        </main>
+    </body>
+</html>

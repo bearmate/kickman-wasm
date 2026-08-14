@@ -28,7 +28,7 @@ CREATE TABLE players (
     first_name   TEXT,
     display_name TEXT,
     club         TEXT,
-    position     TEXT NOT NULL,
+    position     TEXT NOT NULL COLLATE NOCASE,
     price        INTEGER NOT NULL,
 
     PRIMARY KEY (id, season, round),

@@ -35,6 +35,55 @@ pub struct TeamPlayer {
 }
 
 impl DatabaseConnection {
+    pub async fn get_league(&self, name: &str, season: i64) -> Result<Option<i64>, sqlx::Error> {
+        sqlx::query_scalar(
+            r#"
+            SELECT id
+            FROM leagues
+            WHERE name = ?
+              AND season = ?
+            "#,
+        )
+        .bind(name)
+        .bind(season)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    pub async fn get_team(&self, name: &str, league_id: i64) -> Result<Option<i64>, sqlx::Error> {
+        sqlx::query_scalar(
+            r#"
+            SELECT id
+            FROM teams
+            WHERE name = ?
+              AND league_id = ?
+            "#,
+        )
+        .bind(name)
+        .bind(league_id)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
+    pub async fn get_user_team(
+        &self,
+        user: &str,
+        league_id: i64,
+    ) -> Result<Option<i64>, sqlx::Error> {
+        sqlx::query_scalar(
+            r#"
+            SELECT id
+            FROM teams
+            WHERE username = ?
+              AND league_id = ?
+            "#,
+        )
+        .bind(user)
+        .bind(league_id)
+        .fetch_optional(&self.pool)
+        .await
+    }
+
     pub async fn get_players(
         &self,
         league_id: i64,

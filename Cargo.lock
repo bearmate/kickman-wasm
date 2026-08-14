@@ -5101,6 +5101,7 @@ dependencies = [
  "csv",
  "gloo-net",
  "iced",
+ "js-sys",
  "serde",
  "thiserror 1.0.69",
  "web-sys",

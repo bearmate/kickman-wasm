@@ -1,10 +1,11 @@
 use rocket::{
-    State,
+    Route, State,
     form::{Form, FromForm},
     get,
     http::CookieJar,
     post,
     response::{Redirect, content::RawHtml},
+    routes,
 };
 
 use crate::{app::KickMan, cookie};
@@ -50,4 +51,8 @@ pub async fn post_login(
 
     cookie::add_session(cookies, session.id, session.expires_at);
     Ok(Redirect::to("/app/"))
+}
+
+pub fn routes() -> Vec<Route> {
+    routes![get_login, post_login]
 }

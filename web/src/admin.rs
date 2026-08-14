@@ -1,7 +1,4 @@
-use api::{
-    auth::{Role, User},
-    league::{League, LeagueUser},
-};
+use api::auth::{Role, User};
 use iced::{
     Element, Length, Task,
     widget::{
@@ -38,7 +35,7 @@ enum Dialog {
 #[derive(Debug, Default)]
 pub struct Admin {
     users: Vec<User>,
-    leagues: Vec<League>,
+    leagues: Vec<String>,
 
     dialog: Dialog,
     dialog_name: String,
@@ -170,11 +167,11 @@ impl Admin {
         leagues.into()
     }
 
-    fn league_view<'a>(&'a self, league: &'a League) -> Element<'a, Message> {
+    fn league_view<'a>(&'a self, league: &'a String) -> Element<'a, Message> {
         let header = row![
-            text(&league.name).size(20),
+            text(league).size(20),
             space().width(Length::Fill),
-            button("Add").on_press(Message::OpenAddLeagueUser(league.name.clone())),
+            button("Add").on_press(Message::OpenAddLeagueUser(league.clone())),
             // button("Remove").on_press(|_| todo!()),
         ]
         .spacing(8)

@@ -7,13 +7,19 @@ use crate::{
 };
 use api::auth::SessionResponse;
 use rocket::{
-    State, fs::NamedFile, get, http::CookieJar, post, response::status, serde::json::Json,
+    State, fs::NamedFile, get, http::CookieJar, post, response::status, routes, serde::json::Json,
 };
 
+mod league;
 mod login;
 
 pub fn all() -> Vec<rocket::Route> {
-    rocket::routes![login::get_login, login::post_login, logout, session, app]
+    let mut routes = Vec::new();
+    routes.append(&mut login::routes());
+    routes.append(&mut league::routes());
+    routes.append(&mut routes![session, logout, app]);
+
+    routes
 }
 
 #[get("/session")]

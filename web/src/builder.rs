@@ -1,173 +1,159 @@
+use std::collections::HashMap;
+
+use api::league::{LeaguePlayer, Player, Position, TeamPlayer, UserLeague};
 use iced::{
     Alignment, Color, Element, Length, Task,
     widget::{
         bottom_right, button, column, container, responsive, row, rule, scrollable, stack, text,
     },
 };
+use web_sys::js_sys;
 
-use crate::domain::{self, Player, Position, Team};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum TeamSlot {
-    Gk1,
-    Def2,
-    Def3,
-    Def4,
-    Mid5,
-    Mid6,
-    Mid7,
-    Mid8,
-    Mid9,
-    Fwd10,
-    Fwd11,
-    GkR,
-    DefR,
-    MidR,
-    FwdR,
-}
-
-impl TeamSlot {
-    fn label(&self) -> (&'static str, &'static str) {
-        use TeamSlot::*;
-        match self {
-            Gk1 => ("GK", "1"),
-            GkR => ("GK", "R"),
-            Def2 => ("DEF", "2"),
-            Def3 => ("DEF", "3"),
-            Def4 => ("DEF", "4"),
-            DefR => ("DEF", "R"),
-            Mid5 => ("MID", "5"),
-            Mid6 => ("MID", "6"),
-            Mid7 => ("MID", "7"),
-            Mid8 => ("MID", "8"),
-            Mid9 => ("MID", "9"),
-            MidR => ("MID", "R"),
-            Fwd10 => ("FWD", "10"),
-            Fwd11 => ("FWD", "11"),
-            FwdR => ("FWD", "R"),
-        }
-    }
-
-    fn get(self, team: &Team) -> Option<&Player> {
-        match self {
-            TeamSlot::Gk1 => team.goalkeeper[0].as_ref(),
-            TeamSlot::Def2 => team.defender[0].as_ref(),
-            TeamSlot::Def3 => team.defender[1].as_ref(),
-            TeamSlot::Def4 => team.defender[2].as_ref(),
-            TeamSlot::Mid5 => team.midfielder[0].as_ref(),
-            TeamSlot::Mid6 => team.midfielder[1].as_ref(),
-            TeamSlot::Mid7 => team.midfielder[2].as_ref(),
-            TeamSlot::Mid8 => team.midfielder[3].as_ref(),
-            TeamSlot::Mid9 => team.midfielder[4].as_ref(),
-            TeamSlot::Fwd10 => team.forward[0].as_ref(),
-            TeamSlot::Fwd11 => team.forward[1].as_ref(),
-            TeamSlot::GkR => team.reserve_goalkeeper.as_ref(),
-            TeamSlot::DefR => team.reserve_defender.as_ref(),
-            TeamSlot::MidR => team.reserve_midfielder.as_ref(),
-            TeamSlot::FwdR => team.reserve_forward.as_ref(),
-        }
-    }
-
-    fn get_mut(self, team: &mut Team) -> &mut Option<Player> {
-        match self {
-            TeamSlot::Gk1 => &mut team.goalkeeper[0],
-            TeamSlot::Def2 => &mut team.defender[0],
-            TeamSlot::Def3 => &mut team.defender[1],
-            TeamSlot::Def4 => &mut team.defender[2],
-            TeamSlot::Mid5 => &mut team.midfielder[0],
-            TeamSlot::Mid6 => &mut team.midfielder[1],
-            TeamSlot::Mid7 => &mut team.midfielder[2],
-            TeamSlot::Mid8 => &mut team.midfielder[3],
-            TeamSlot::Mid9 => &mut team.midfielder[4],
-            TeamSlot::Fwd10 => &mut team.forward[0],
-            TeamSlot::Fwd11 => &mut team.forward[1],
-            TeamSlot::GkR => &mut team.reserve_goalkeeper,
-            TeamSlot::DefR => &mut team.reserve_defender,
-            TeamSlot::MidR => &mut team.reserve_midfielder,
-            TeamSlot::FwdR => &mut team.reserve_forward,
-        }
-    }
-}
-
-impl Into<Position> for TeamSlot {
-    fn into(self) -> Position {
-        match self {
-            TeamSlot::Gk1 | TeamSlot::GkR => Position::Goalkeeper,
-            TeamSlot::Def2 | TeamSlot::Def3 | TeamSlot::Def4 | TeamSlot::DefR => Position::Defender,
-            TeamSlot::Mid5
-            | TeamSlot::Mid6
-            | TeamSlot::Mid7
-            | TeamSlot::Mid8
-            | TeamSlot::Mid9
-            | TeamSlot::MidR => Position::Midfielder,
-            TeamSlot::Fwd10 | TeamSlot::Fwd11 | TeamSlot::FwdR => Position::Forward,
-        }
+fn slot_pos(slot: u8) -> Position {
+    match slot {
+        1 | 15 => Position::Goalkeeper,
+        2..=4 | 14 => Position::Defender,
+        5..=9 | 13 => Position::Midfielder,
+        10..=11 | 12 => Position::Midfielder,
+        _ => panic!("Invalid slot"),
     }
 }
 
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
     // UI interaction
-    TeamSlotSelected(Option<TeamSlot>),
+    TeamSlotSelected(Option<u8>),
+    LeagueSelected(String),
     PlayerSelected(usize),
 
     // Domain info loading
     DomainError(String),
-    TeamLoaded(Team),
-    PlayersLoaded(Vec<Player>),
+    LeaguesLoaded(Vec<UserLeague>),
+    TeamLoaded(Vec<TeamPlayer>),
+    PlayersLoaded(Vec<LeaguePlayer>),
+
+    TeamChanged,
 }
 
-impl From<domain::Error> for Message {
-    fn from(error: domain::Error) -> Self {
-        Message::DomainError(error.to_string())
-    }
-}
-
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Builder {
+    season: usize,
+    round: u8,
+
     // UI state
-    selected_slot: Option<TeamSlot>,
+    selected_slot: Option<u8>,
+    selected_league: Option<String>,
 
     // Domain state
     error: Option<String>,
-    team: Team,
-    players: Vec<Player>,
+    leagues: Vec<String>,
+    teams: HashMap<String, String>,
+    team: [Option<Player>; 15],
+    players: Vec<LeaguePlayer>,
 
     price: usize,
     unavailable_clubs: Vec<String>,
 }
 
 impl Builder {
-    pub fn loader() -> Task<Message> {
-        let team_loader = Task::perform(domain::load_team(), |result| match result {
-            Ok(team) => Message::TeamLoaded(team),
-            Err(err) => err.context("Failed to load team").into(),
-        });
-        let player_loader = Task::perform(domain::load_players(), |result| match result {
-            Ok(players) => Message::PlayersLoaded(players),
-            Err(err) => err.context("Failed to load player list").into(),
-        });
+    pub fn init() -> (Self, Task<Message>) {
+        let builder = Builder {
+            season: js_sys::Date::new_0().get_full_year() as usize, // TODO
+            round: 1,                                               // TODO
+            selected_slot: None,
+            selected_league: None,
+            error: None,
+            leagues: Vec::new(),
+            teams: HashMap::new(),
+            team: Default::default(),
+            players: Vec::new(),
+            price: 0,
+            unavailable_clubs: Vec::new(),
+        };
 
-        Task::batch([team_loader, player_loader])
+        let load = Task::perform(
+            crate::api::get_leagues(builder.season),
+            |result| match result {
+                Ok(leagues) => Message::LeaguesLoaded(leagues),
+                Err(err) => Message::DomainError(err.to_string()),
+            },
+        );
+
+        (builder, load)
     }
 
-    pub fn update(&mut self, msg: Message) {
+    pub fn update(&mut self, msg: Message) -> Task<Message> {
         match msg {
             Message::TeamSlotSelected(slot) => self.selected_slot = slot,
             Message::PlayerSelected(idx) => {
                 if let Some(slot) = self.selected_slot {
                     let player = self.players[idx].clone();
-                    assert!(player.position == slot.into());
-                    *slot.get_mut(&mut self.team) = Some(player);
-                    self.price = self.team.price();
-                    self.unavailable_clubs = self.team.unavailable_clubs();
+                    self.team[slot as usize] = Some(player.player);
+                    self.selected_slot = None;
+                    return Task::done(Message::TeamChanged);
                 }
-                self.selected_slot = None;
             }
             Message::DomainError(msg) => self.error = Some(msg),
-            Message::TeamLoaded(team) => self.team = team,
+            Message::TeamLoaded(players) => {
+                for player in &mut self.team {
+                    *player = None;
+                }
+                for player in players {
+                    self.team[player.slot as usize - 1] = Some(player.player);
+                }
+                return Task::done(Message::TeamChanged);
+            }
             Message::PlayersLoaded(players) => self.players = players,
+            Message::LeaguesLoaded(leagues) => {
+                self.leagues.clear();
+                self.teams.clear();
+
+                for league in leagues {
+                    self.leagues.push(league.name.clone());
+                    self.teams.insert(league.name, league.team);
+                }
+
+                if self.leagues.len() == 1 {
+                    return Task::done(Message::LeagueSelected(self.leagues[0].clone()));
+                }
+            }
+            Message::LeagueSelected(league) => {
+                self.selected_league = Some(league.clone());
+                let load_players = Task::perform(
+                    crate::api::get_players(self.season, league.clone(), self.round),
+                    |result| match result {
+                        Ok(players) => Message::PlayersLoaded(players.unwrap_or_default()),
+                        Err(error) => Message::DomainError(error.to_string()),
+                    },
+                );
+                let load_team = Task::perform(
+                    crate::api::get_team(self.season, league.clone(), self.round),
+                    |result| match result {
+                        Ok(players) => Message::TeamLoaded(players.unwrap_or_default()),
+                        Err(error) => Message::DomainError(error.to_string()),
+                    },
+                );
+                return Task::batch([load_players, load_team]);
+            }
+            Message::TeamChanged => {
+                self.price = self.team.iter().fold(0, |acc, player| {
+                    acc + player.as_ref().map(|player| player.price).unwrap_or(0)
+                });
+
+                let mut map: HashMap<&String, usize> = HashMap::new();
+                for player in self.team[0..=14].iter().filter_map(Option::as_ref) {
+                    if let Some(club) = &player.club {
+                        *map.entry(club).or_default() += 1;
+                    }
+                }
+                self.unavailable_clubs = map
+                    .into_iter()
+                    .filter_map(|(club, count)| if count >= 3 { Some(club.clone()) } else { None })
+                    .collect();
+            }
         }
+
+        Task::none()
     }
 
     pub fn view(&self) -> Element<'_, Message> {
@@ -193,27 +179,21 @@ impl Builder {
 
     fn view_team(&self) -> Element<'_, Message> {
         let formation = column![
+            formation_row([player_slot(&self.team, 11), player_slot(&self.team, 10)]),
+            rule::horizontal(1),
+            formation_row([player_slot(&self.team, 9), player_slot(&self.team, 8)]),
             formation_row([
-                self.player_slot(TeamSlot::Fwd11),
-                self.player_slot(TeamSlot::Fwd10)
+                player_slot(&self.team, 7),
+                player_slot(&self.team, 6),
+                player_slot(&self.team, 5)
             ]),
             rule::horizontal(1),
             formation_row([
-                self.player_slot(TeamSlot::Mid9),
-                self.player_slot(TeamSlot::Mid8)
+                player_slot(&self.team, 4),
+                player_slot(&self.team, 3),
+                player_slot(&self.team, 2)
             ]),
-            formation_row([
-                self.player_slot(TeamSlot::Mid7),
-                self.player_slot(TeamSlot::Mid6),
-                self.player_slot(TeamSlot::Mid5)
-            ]),
-            rule::horizontal(1),
-            formation_row([
-                self.player_slot(TeamSlot::Def4),
-                self.player_slot(TeamSlot::Def3),
-                self.player_slot(TeamSlot::Def2)
-            ]),
-            formation_row([self.player_slot(TeamSlot::Gk1)]),
+            formation_row([player_slot(&self.team, 1)]),
         ]
         .spacing(22)
         .align_x(Alignment::Center);
@@ -226,11 +206,11 @@ impl Builder {
                     .width(Length::Fill)
             ),
             formation_row([
-                self.player_slot(TeamSlot::DefR),
-                self.player_slot(TeamSlot::MidR),
-                self.player_slot(TeamSlot::FwdR),
+                player_slot(&self.team, 12),
+                player_slot(&self.team, 13),
+                player_slot(&self.team, 14),
             ]),
-            formation_row([self.player_slot(TeamSlot::GkR)])
+            formation_row([player_slot(&self.team, 15)])
         ]
         .spacing(8);
 
@@ -260,11 +240,17 @@ impl Builder {
         let content = if let Some(error) = &self.error {
             container(text(error))
         } else {
-            let pos: Option<Position> = self.selected_slot.map(|slot| slot.into());
+            let pos: Option<Position> = self.selected_slot.map(|slot| slot_pos(slot));
             let remaining = 30_000_000 - self.price;
 
             let pos_filter = |player: &Player| pos.map_or(true, |pos| pos == player.position);
-            let club_filter = |player: &Player| !self.unavailable_clubs.contains(&player.club);
+            let club_filter = |player: &Player| {
+                player
+                    .club
+                    .as_ref()
+                    .map(|club| !self.unavailable_clubs.contains(club))
+                    .unwrap_or(false)
+            };
             let price_filter = |player: &Player| player.price <= remaining;
 
             container(
@@ -272,13 +258,14 @@ impl Builder {
                     self.players
                         .iter()
                         .enumerate()
-                        .filter(|(_, player)| pos_filter(player))
+                        .filter(|(_, player)| pos_filter(&player.player))
                         .map(|(idx, player)| {
-                            button(player_card(player))
+                            button(player_card(&player.player))
                                 .on_press_maybe(
                                     (self.selected_slot.is_some()
-                                        && club_filter(player)
-                                        && price_filter(player))
+                                        && club_filter(&player.player)
+                                        && price_filter(&player.player)
+                                        && player.manager.is_none()) // TODO
                                     .then_some(Message::PlayerSelected(idx)),
                                 )
                                 .into()
@@ -296,13 +283,14 @@ impl Builder {
         .width(Length::Fill);
 
         let header = if let Some(slot) = self.selected_slot {
-            let (pos, number) = slot.label();
+            let pos = slot_pos(slot);
+            let number = slot;
 
             row![
                 header,
                 button(
                     column![
-                        text(pos).size(20),
+                        text(pos.label()).size(20),
                         text(number)
                             .size(12)
                             .color(Color::from_rgba(1.0, 1.0, 1.0, 1.0))
@@ -333,7 +321,11 @@ impl Builder {
                 .spacing(1)
                 .align_x(Alignment::Center),
                 column![
-                    text(format!("{}/15", self.team.count())).size(20),
+                    text(format!(
+                        "{}/15",
+                        self.team.iter().filter_map(Option::as_ref).count()
+                    ))
+                    .size(20),
                     text("selected").size(12),
                 ]
                 .spacing(1)
@@ -344,10 +336,6 @@ impl Builder {
         .padding([6, 10])
         .style(container::rounded_box)
         .into()
-    }
-
-    fn player_slot(&self, slot: TeamSlot) -> Element<'_, Message> {
-        player_slot(&self.team, slot)
     }
 }
 
@@ -360,20 +348,21 @@ fn formation_row<'a>(
         .into()
 }
 
-fn player_slot(team: &Team, slot: TeamSlot) -> Element<'_, Message> {
-    let player = slot.get(team);
-    let (pos, number) = slot.label();
+fn player_slot(team: &[Option<Player>], slot: u8) -> Element<'_, Message> {
+    let player = team[slot as usize].as_ref();
+    let pos = slot_pos(slot);
+    let number = slot;
 
     let contents = match player {
         Some(player) => column![
-            text(pos).size(12),
+            text(pos.label()).size(12),
             text(&player.last_name).size(16),
             text(&player.first_name).size(12),
         ]
         .spacing(3)
         .align_x(Alignment::Center),
 
-        None => column![text(pos).size(12), text("Empty").size(16)]
+        None => column![text(pos.label()).size(12), text("Empty").size(16)]
             .spacing(3)
             .align_x(Alignment::Center),
     }
@@ -396,16 +385,14 @@ fn player_slot(team: &Team, slot: TeamSlot) -> Element<'_, Message> {
 }
 
 fn player_card(player: &Player) -> Element<'_, Message> {
-    let pos = match player.position {
-        domain::Position::Goalkeeper => "GK",
-        domain::Position::Defender => "DEF",
-        domain::Position::Midfielder => "MID",
-        domain::Position::Forward => "FWD",
-    };
-
-    let watermark = text(format!("{} - {}", player.club, pos))
-        .size(12)
-        .color(Color::from_rgba(1.0, 1.0, 1.0, 0.60));
+    let pos = player.position.label();
+    let watermark = text(format!(
+        "{} - {}",
+        player.club.as_deref().unwrap_or("unavailable"),
+        pos
+    ))
+    .size(12)
+    .color(Color::from_rgba(1.0, 1.0, 1.0, 0.60));
 
     let content = container(row![
         container(row!(

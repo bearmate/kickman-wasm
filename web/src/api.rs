@@ -1,7 +1,10 @@
 #![allow(unused)]
 
 use anyhow::{Context, Result};
-use api::error::ApiErrorResponse;
+use api::{
+    error::ApiErrorResponse,
+    league::{LeaguePlayer, TeamPlayer, UserLeague},
+};
 use gloo_net::http::{Request, Response};
 use serde::{Serialize, de::DeserializeOwned};
 
@@ -93,4 +96,29 @@ pub async fn get_session() -> Result<User> {
         .await
         .context("session query failed")?;
     Ok(response.user)
+}
+
+pub async fn get_leagues(season: usize) -> Result<Vec<UserLeague>> {
+    let response = get(&api::league::endpoints::leagues(season))
+        .await
+        .context("leagues query failed")?;
+    Ok(response)
+}
+
+pub async fn get_players(
+    season: usize,
+    league: String,
+    round: u8,
+) -> Result<Option<Vec<LeaguePlayer>>> {
+    let response = get(&api::league::endpoints::players(season, &league, round))
+        .await
+        .context("player query failed")?;
+    Ok(response)
+}
+
+pub async fn get_team(season: usize, league: String, round: u8) -> Result<Option<Vec<TeamPlayer>>> {
+    let response = get(&api::league::endpoints::team(season, &league, round))
+        .await
+        .context("team query failed")?;
+    Ok(response)
 }

@@ -1,14 +1,13 @@
-mod admin;
+// mod admin;
 mod api;
 mod builder;
-mod domain;
 
 use ::api::auth::Role;
 use iced::Length::{self, Fill};
 use iced::widget::{Space, button, column, container, row, stack, text};
 use iced::{Alignment, Color, Element, Task};
 
-use crate::admin::Admin;
+// use crate::admin::Admin;
 use crate::builder::Builder;
 
 fn main() -> iced::Result {
@@ -31,7 +30,7 @@ enum Message {
 
     ErrorMessage(String),
 
-    AdminMessage(admin::Message),
+    // AdminMessage(admin::Message),
     BuilderMessage(builder::Message),
 
     SessionLoaded(api::User),
@@ -44,25 +43,25 @@ enum Message {
 enum Page {
     #[default]
     Builder,
-    Admin,
+    // Admin,
 }
 
 impl Page {
     fn name(&self) -> &'static str {
         match self {
             Page::Builder => "Team Builder",
-            Page::Admin => "Admin",
+            // Page::Admin => "Admin",
         }
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct App {
     page: Page,
     menu_open: bool,
     is_admin: bool,
 
-    admin: Admin,
+    // admin: Admin,
     builder: Builder,
 
     error: Option<String>,
@@ -70,13 +69,21 @@ struct App {
 
 impl App {
     fn init() -> (Self, Task<Message>) {
-        let app = App::default();
+        let (builder, load_builder) = Builder::init();
+        let app = App {
+            page: Page::default(),
+            menu_open: false,
+            is_admin: false,
+            // admin: Admin::default(),
+            builder,
+            error: None,
+        };
 
         let load_session = Task::perform(api::get_session(), |result| match result {
             Ok(user) => Message::SessionLoaded(user),
             Err(error) => Message::ErrorMessage(error.to_string()),
         });
-        let load_builder = Builder::loader().map(Message::BuilderMessage);
+        let load_builder = load_builder.map(Message::BuilderMessage);
 
         (app, Task::batch([load_session, load_builder]))
     }
@@ -91,14 +98,16 @@ impl App {
             }
 
             // Page UI messages
-            Message::AdminMessage(msg) => self.admin.update(msg),
-            Message::BuilderMessage(msg) => self.builder.update(msg),
+            // Message::AdminMessage(msg) => self.admin.update(msg),
+            Message::BuilderMessage(msg) => {
+                return self.builder.update(msg).map(Message::BuilderMessage);
+            }
 
             // Session messages
             Message::SessionLoaded(user) => {
                 if user.role == Role::Admin {
                     self.is_admin = true;
-                    return Admin::loader().map(Message::AdminMessage);
+                    // return Admin::loader().map(Message::AdminMessage);
                 }
             }
             Message::Logout => {
@@ -129,7 +138,7 @@ impl App {
         } else {
             container(match self.page {
                 Page::Builder => self.builder.view().map(Message::BuilderMessage),
-                Page::Admin => self.admin.view().map(Message::AdminMessage),
+                // Page::Admin => self.admin.view().map(Message::AdminMessage),
             })
         };
 
@@ -179,11 +188,11 @@ impl App {
         };
 
         let column = column![text("Navigation").size(24), menu_entry(Page::Builder)].spacing(12);
-        let column = if self.is_admin {
-            column.extend([menu_entry(Page::Admin).into()])
-        } else {
-            column
-        };
+        // let column = if self.is_admin {
+        //     column.extend([menu_entry(Page::Admin).into()])
+        // } else {
+        //    column
+        // };
 
         container(column)
             .width(280)

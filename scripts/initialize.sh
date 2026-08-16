@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ "$#" -ne 1 ]; then
-    echo "Usage: $0 <username>" >&2
-    exit 1
-fi
+echo Initializing the kickman database with an admin user
+echo
 
-username="$1"
-
+read -rp "Username: " username
+echo
+read -rp "Display Name: " display_name
+echo
 read -rsp "Password: " password
 echo
 
@@ -18,6 +18,6 @@ password_hash="$(
         argon2 "$salt" -id -e
 )"
 
-sqlite3 "${KICKMAN_DATA_DIR}/kickman.db" \
+sqlite3 "/var/lib/kickman/kickman.db" \
     "INSERT INTO users (username, display_name, password_hash, role)
-     VALUES ('$username', '$username', '$password_hash', 'admin');"
+     VALUES ('$username', '$display_name', '$password_hash', 'admin');"

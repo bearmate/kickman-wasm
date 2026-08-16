@@ -7,10 +7,13 @@ edition = "2024"
 api = { path = "../api" }
 anyhow = "1.0"
 argon2 = "0.5"
+iter_tools = "0.50"
 rocket = { version = "0.5", features = ["json", "secrets"] }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2.0"
 time = { version = "0.3", features = ["formatting", "macros"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
 
 [dependencies.sqlx]

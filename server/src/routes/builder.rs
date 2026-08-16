@@ -1,10 +1,10 @@
-use api::league::{LeaguePlayer, TeamPlayer, UserLeague};
-use rocket::{Route, State, get, routes, serde::json::Json};
+use api::builder::{LeaguePlayer, TeamPlayer, UpdateTeam, UserLeague};
+use rocket::{Route, State, get, post, routes, serde::json::Json};
 
 use crate::{app::KickMan, cookie::AuthenticatedUser, error::ApiError};
 
 pub fn routes() -> Vec<Route> {
-    routes![get_leagues, get_players, get_team]
+    routes![get_leagues, get_players, get_team, post_team]
 }
 
 #[get("/leagues?<season>")]
@@ -45,4 +45,22 @@ pub async fn get_team(
         .get_user_team_players(&user.username, season, league, round)
         .await
         .map(Json)
+}
+
+#[post("/team", data = "<request>")]
+pub async fn post_team(
+    user: AuthenticatedUser,
+    request: Json<UpdateTeam>,
+    state: &State<KickMan>,
+) -> Result<(), ApiError> {
+    let UpdateTeam {
+        league,
+        season,
+        round,
+        players,
+    } = request.into_inner();
+
+    state
+        .update_team_players(&user.username, season, &league, round, players)
+        .await
 }

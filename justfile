@@ -2,7 +2,8 @@ set shell := ["nu", "-c"]
 
 export KICKMAN_DATA_DIR := "data"
 export KICKMAN_WEB_DIR := "dist"
-export ROCKET_SECRET_KEY := `random binary 64 | encode base64`
+
+export ROCKET_LOG_LEVEL := "normal"
 
 # Show available recipes when running `just`.
 default:
@@ -13,7 +14,7 @@ build: build-web build-server
 
 # Build the Iced WASM frontend.
 build-web:
-    cd web; trunk build --release --dist '../{{KICKMAN_WEB_DIR}}' --public-url /app/
+    cd web; trunk build --dist '../{{KICKMAN_WEB_DIR}}' --public-url /app/
 
 # Serve the frontend.
 serve:
@@ -21,11 +22,11 @@ serve:
 
 # Build the Rocket server.
 build-server:
-    cargo build --release --package server
+    cargo build --package server
 
 # Build everything and run the resulting server.
 run: build
-    ./target/release/server
+    ./target/debug/server
 
 # Development server without rebuilding the frontend automatically.
 run-server:
@@ -38,4 +39,29 @@ clean:
 
 # Add a user to the database
 add-user user role="manager":
-    ./scripts/add-user.nu '{{user}}' '{{user}}' '{{role}}'
+    nu ./scripts/add-user.nu '{{user}}' '{{user}}' '{{role}}'
+
+# Deploy everything
+deploy:
+    #!/usr/bin/env nu
+
+    rm -rf deploy
+    mkdir deploy
+    mkdir deploy/frontend
+
+    cross build --release --package server --target aarch64-unknown-linux-gnu
+    cp target/aarch64-unknown-linux-gnu/release/server deploy/kickman-server
+
+    cd web
+    trunk build --release --dist '../deploy/frontend' --public-url /app/
+    cd ..
+
+    cp scripts/install.sh deploy/
+    cp scripts/update.sh deploy/
+    cp scripts/initialize.sh deploy/
+    cp scripts/update-players.sh deploy/
+    cp scripts/kickman.service deploy/
+    cp scripts/kickman.toml deploy/
+
+    tar -czf kickman-aarch64.tar.gz -C deploy .
+    rm -rf deploy

@@ -10,58 +10,14 @@ pub struct Session {
 }
 
 #[derive(Debug, FromRow)]
-pub struct UserLogin {
-    pub username: String,
-    pub display_name: String,
-    pub password_hash: String,
-    pub role: String,
-}
-
-#[derive(Debug, FromRow)]
 pub struct UserSession {
-    pub id: i64,
+    pub id: String,
     pub username: String,
     pub display_name: String,
     pub role: String,
 }
 
 impl DatabaseConnection {
-    pub async fn get_user_login(&self, username: &str) -> Result<Option<UserLogin>, sqlx::Error> {
-        sqlx::query_as::<_, UserLogin>(
-            r#"
-            SELECT username, display_name, password_hash, role
-            FROM users
-            WHERE username = ?
-            "#,
-        )
-        .bind(username)
-        .fetch_optional(&self.pool)
-        .await
-    }
-
-    pub async fn update_user(
-        &self,
-        username: &str,
-        display_name: &str,
-        password_hash: &str,
-    ) -> Result<(), sqlx::Error> {
-        sqlx::query(
-            r#"
-            UPDATE users
-            SET display_name  = ?,
-                password_hash = ?
-            WHERE username = ?
-            "#,
-        )
-        .bind(display_name)
-        .bind(password_hash)
-        .bind(username)
-        .execute(&self.pool)
-        .await?;
-
-        Ok(())
-    }
-
     pub async fn get_user_session(
         &self,
         session: &str,

@@ -1,10 +1,10 @@
-use api::auth::{Role, User};
+use api::{Role, User};
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
     password_hash::{SaltString, rand_core::OsRng},
 };
 
-use crate::{db::auth::Session, error::ApiError};
+use crate::{db::session::Session, error::ApiError};
 
 use super::KickMan;
 
@@ -43,8 +43,13 @@ pub fn hash(password: &str) -> Result<String, argon2::password_hash::Error> {
 
 impl KickMan {
     pub async fn get_user(&self, session: &str) -> Option<User> {
-        let Ok(Some(user)) = self.database.get_user_session(session).await else {
-            return None;
+        let user = match self.database.get_user_session(session).await {
+            Ok(Some(user)) => user,
+            Ok(None) => return None,
+            Err(err) => {
+                rocket::error!("get_user_session: {}", err);
+                return None;
+            }
         };
 
         Some(User {
@@ -71,7 +76,7 @@ impl KickMan {
             })?;
 
             self.database
-                .update_user(&user.username, &display_name, &password_hash)
+                .update_user_info(&user.username, &display_name, &password_hash)
                 .await?;
         }
 

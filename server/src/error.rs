@@ -11,6 +11,12 @@ pub enum ApiError {
     #[error("invalid username or password")]
     InvalidCredentials,
 
+    #[error("invalid request")]
+    InvalidRequest,
+
+    #[error("team builder error")]
+    TeamBuilderError(String),
+
     #[error("authentication is required")]
     NotAuthenticated,
 
@@ -37,6 +43,25 @@ impl ApiError {
                     "Invalid username or password.",
                 ),
             ),
+
+            Self::InvalidRequest => (
+                Status::BadRequest,
+                ApiErrorResponse::new(
+                    ApiErrorCode::InvalidRequest,
+                    "Request requirements not found.",
+                ),
+            ),
+
+            Self::TeamBuilderError(err) => {
+                rocket::error!("teambuilder error: {err}");
+                (
+                    Status::BadRequest,
+                    ApiErrorResponse::new(
+                        ApiErrorCode::InvalidRequest,
+                        format!("TeamBuilder error: {err}"),
+                    ),
+                )
+            }
 
             Self::NotAuthenticated => (
                 Status::Unauthorized,

@@ -651,6 +651,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "clone_dyn_types"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5226d8fe69efe07200ea831d71b9d8fbfb1a894945fc4a44f41df17575de099f"
+
+[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2205,6 +2211,25 @@ dependencies = [
  "hermit-abi",
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "iter_tools"
+version = "0.50.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32403e96b23e11832956d1e989f5f9c0f2aa43bd8324c24f586dc0c8ccb1010e"
+dependencies = [
+ "clone_dyn_types",
+ "itertools",
+]
+
+[[package]]
+name = "itertools"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1c173a5686ce8bfa551b3563d0c2170bf24ca44da99c7ca4bfdab5418c3fe57"
+dependencies = [
+ "either",
 ]
 
 [[package]]
@@ -3783,11 +3808,14 @@ dependencies = [
  "anyhow",
  "api",
  "argon2",
+ "iter_tools",
  "rocket",
  "serde",
  "sqlx",
  "thiserror 2.0.19",
  "time",
+ "tracing",
+ "tracing-subscriber",
  "uuid",
 ]
 
@@ -5102,6 +5130,7 @@ dependencies = [
  "gloo-net",
  "iced",
  "js-sys",
+ "log",
  "serde",
  "thiserror 1.0.69",
  "web-sys",

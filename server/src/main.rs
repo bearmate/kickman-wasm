@@ -1,9 +1,10 @@
 #[rocket::main]
 async fn main() -> anyhow::Result<()> {
-    server::build_rocket()
-        .await?
-        .launch()
-        .await?;
+    // tracing_subscriber::fmt()
+    //     .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+    //     .init();
+
+    server::build_rocket().await?.launch().await?;
 
     Ok(())
 }

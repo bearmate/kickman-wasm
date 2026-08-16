@@ -1,43 +1,24 @@
 use std::path::PathBuf;
 
-use crate::{
-    app::KickMan,
-    cookie::{self, AuthenticatedUser},
-    error::ApiError,
-};
-use api::auth::SessionResponse;
-use rocket::{
-    State, fs::NamedFile, get, http::CookieJar, post, response::status, routes, serde::json::Json,
-};
+use crate::{app::KickMan, cookie::AuthenticatedUser};
+use rocket::{Route, State, fs::NamedFile, get, response::Redirect, routes};
 
-mod league;
-mod login;
+mod admin;
+mod auth;
+mod builder;
 
 pub fn all() -> Vec<rocket::Route> {
     let mut routes = Vec::new();
-    routes.append(&mut login::routes());
-    routes.append(&mut league::routes());
-    routes.append(&mut routes![session, logout, app]);
+    routes.append(&mut auth::routes());
+    routes.append(&mut builder::routes());
+    routes.append(&mut admin::routes());
+    routes.append(&mut self::routes());
 
     routes
 }
 
-#[get("/session")]
-pub async fn session(user: AuthenticatedUser) -> Json<SessionResponse> {
-    Json(SessionResponse { user: user.0 })
-}
-
-#[post("/logout")]
-pub async fn logout(
-    cookies: &CookieJar<'_>,
-    state: &State<KickMan>,
-) -> Result<status::NoContent, ApiError> {
-    if let Some(session) = cookie::get_session(cookies) {
-        state.logout(&session).await?;
-    }
-
-    cookie::remove_session(cookies);
-    Ok(status::NoContent)
+fn routes() -> Vec<Route> {
+    routes![app, index]
 }
 
 #[get("/app/<path..>")]
@@ -47,4 +28,12 @@ pub async fn app(
     state: &State<KickMan>,
 ) -> Option<NamedFile> {
     state.frontend.get(&path).await
+}
+
+#[get("/")]
+pub fn index(user: Option<AuthenticatedUser>) -> Redirect {
+    match user {
+        Some(_) => Redirect::to("/app"),
+        None => Redirect::to("/login"),
+    }
 }

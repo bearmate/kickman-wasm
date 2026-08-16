@@ -1,13 +1,13 @@
-// mod admin;
+mod admin;
 mod api;
 mod builder;
 
-use ::api::auth::Role;
+use ::api::{Role, User};
 use iced::Length::{self, Fill};
 use iced::widget::{Space, button, column, container, row, stack, text};
 use iced::{Alignment, Color, Element, Task};
 
-// use crate::admin::Admin;
+use crate::admin::Admin;
 use crate::builder::Builder;
 
 fn main() -> iced::Result {
@@ -30,10 +30,10 @@ enum Message {
 
     ErrorMessage(String),
 
-    // AdminMessage(admin::Message),
+    AdminMessage(admin::Message),
     BuilderMessage(builder::Message),
 
-    SessionLoaded(api::User),
+    SessionLoaded(User),
 
     Logout,
     LoggedOut,
@@ -43,14 +43,14 @@ enum Message {
 enum Page {
     #[default]
     Builder,
-    // Admin,
+    Admin,
 }
 
 impl Page {
     fn name(&self) -> &'static str {
         match self {
             Page::Builder => "Team Builder",
-            // Page::Admin => "Admin",
+            Page::Admin => "Admin",
         }
     }
 }
@@ -61,7 +61,7 @@ struct App {
     menu_open: bool,
     is_admin: bool,
 
-    // admin: Admin,
+    admin: Admin,
     builder: Builder,
 
     error: Option<String>,
@@ -74,12 +74,12 @@ impl App {
             page: Page::default(),
             menu_open: false,
             is_admin: false,
-            // admin: Admin::default(),
+            admin: Admin::init(),
             builder,
             error: None,
         };
 
-        let load_session = Task::perform(api::get_session(), |result| match result {
+        let load_session = Task::perform(api::get_user_session(), |result| match result {
             Ok(user) => Message::SessionLoaded(user),
             Err(error) => Message::ErrorMessage(error.to_string()),
         });
@@ -89,6 +89,8 @@ impl App {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        log::info!("Message: {:?}", message);
+
         match message {
             // Main UI messages
             Message::ToggleMenu => self.menu_open = !self.menu_open,
@@ -98,20 +100,23 @@ impl App {
             }
 
             // Page UI messages
-            // Message::AdminMessage(msg) => self.admin.update(msg),
+            Message::AdminMessage(msg) => return self.admin.update(msg).map(Message::AdminMessage),
             Message::BuilderMessage(msg) => {
                 return self.builder.update(msg).map(Message::BuilderMessage);
             }
 
             // Session messages
             Message::SessionLoaded(user) => {
-                if user.role == Role::Admin {
+                let role = user.role;
+                self.builder.set_user(user);
+
+                if role == Role::Admin {
                     self.is_admin = true;
-                    // return Admin::loader().map(Message::AdminMessage);
+                    return Admin::loader().map(Message::AdminMessage);
                 }
             }
             Message::Logout => {
-                return Task::perform(api::logout(), |_| Message::LoggedOut);
+                return Task::perform(api::logout_user(), |_| Message::LoggedOut);
             }
             Message::LoggedOut => {
                 if let Err(err) = web_sys::window()
@@ -138,7 +143,7 @@ impl App {
         } else {
             container(match self.page {
                 Page::Builder => self.builder.view().map(Message::BuilderMessage),
-                // Page::Admin => self.admin.view().map(Message::AdminMessage),
+                Page::Admin => self.admin.view().map(Message::AdminMessage),
             })
         };
 
@@ -188,11 +193,11 @@ impl App {
         };
 
         let column = column![text("Navigation").size(24), menu_entry(Page::Builder)].spacing(12);
-        // let column = if self.is_admin {
-        //     column.extend([menu_entry(Page::Admin).into()])
-        // } else {
-        //    column
-        // };
+        let column = if self.is_admin {
+            column.extend([menu_entry(Page::Admin).into()])
+        } else {
+            column
+        };
 
         container(column)
             .width(280)

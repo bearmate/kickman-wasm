@@ -5,8 +5,11 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
 };
 
-pub mod auth;
 pub mod league;
+pub mod player;
+pub mod session;
+pub mod team;
+pub mod user;
 
 #[derive(Debug, Clone)]
 pub struct DatabaseConnection {

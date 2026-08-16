@@ -1,0 +1,17 @@
+[Unit]
+Description=KickMan
+After=network.target
+
+[Service]
+Type=simple
+User=kickman
+Group=kickman
+
+Environment=ROCKET_CONFIG=/etc/kickman/kickman.toml
+EnvironmentFile=/etc/kickman/kickman.env
+
+ExecStart=/opt/kickman/kickman-server
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

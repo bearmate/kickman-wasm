@@ -1,14 +1,24 @@
+use api::auth::SessionResponse;
 use rocket::{
     Route, State,
     form::{Form, FromForm},
     get,
     http::CookieJar,
     post,
-    response::{Redirect, content::RawHtml},
+    response::{Redirect, content::RawHtml, status},
     routes,
+    serde::json::Json,
 };
 
-use crate::{app::KickMan, cookie};
+use crate::{
+    app::KickMan,
+    cookie::{self, AuthenticatedUser},
+    error::ApiError,
+};
+
+pub fn routes() -> Vec<Route> {
+    routes![get_login, post_login, session, logout]
+}
 
 const LOGIN_HTML: &str = include_str!("../../../static/login.html");
 
@@ -53,6 +63,20 @@ pub async fn post_login(
     Ok(Redirect::to("/app/"))
 }
 
-pub fn routes() -> Vec<Route> {
-    routes![get_login, post_login]
+#[get("/session")]
+pub async fn session(user: AuthenticatedUser) -> Json<SessionResponse> {
+    Json(SessionResponse { user: user.0 })
+}
+
+#[post("/logout")]
+pub async fn logout(
+    cookies: &CookieJar<'_>,
+    state: &State<KickMan>,
+) -> Result<status::NoContent, ApiError> {
+    if let Some(session) = cookie::get_session(cookies) {
+        state.logout(&session).await?;
+    }
+
+    cookie::remove_session(cookies);
+    Ok(status::NoContent)
 }

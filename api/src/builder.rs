@@ -1,36 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-pub use crate::auth::Role;
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub enum Position {
-    Goalkeeper,
-    Defender,
-    Midfielder,
-    Forward,
-}
-
-impl Position {
-    pub fn label(&self) -> &'static str {
-        match self {
-            Position::Goalkeeper => "GK",
-            Position::Defender => "DEF",
-            Position::Midfielder => "MID",
-            Position::Forward => "FWD",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Player {
-    pub id: String,
-    pub last_name: String,
-    pub first_name: String,
-    pub display_name: String,
-    pub club: Option<String>,
-    pub position: Position,
-    pub price: usize,
-}
+use crate::Player;
+pub use crate::Role;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LeaguePlayer {
@@ -50,7 +21,17 @@ pub struct TeamPlayer {
     pub slot: u8,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateTeam {
+    pub league: String,
+    pub season: usize,
+    pub round: u8,
+    pub players: Vec<TeamPlayer>,
+}
+
 pub mod endpoints {
+    pub const TEAM: &'static str = "/team";
+
     pub fn leagues(season: usize) -> String {
         format!("/leagues?season={}", season)
     }

@@ -1,4 +1,4 @@
-use api::auth::User;
+use api::User;
 use rocket::{
     Request, async_trait,
     http::{Cookie, CookieJar, SameSite, Status},
@@ -59,5 +59,35 @@ impl<'r> FromRequest<'r> for AuthenticatedUser {
         };
 
         Outcome::Success(Self(user))
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct AuthenticatedAdmin(pub AuthenticatedUser);
+
+impl std::ops::Deref for AuthenticatedAdmin {
+    type Target = AuthenticatedUser;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+#[async_trait]
+impl<'r> FromRequest<'r> for AuthenticatedAdmin {
+    type Error = ApiError;
+
+    async fn from_request(request: &'r Request<'_>) -> Outcome<Self, Self::Error> {
+        match AuthenticatedUser::from_request(request).await {
+            Outcome::Success(user) => {
+                if user.is_admin() {
+                    Outcome::Success(AuthenticatedAdmin(user))
+                } else {
+                    Outcome::Error((Status::Unauthorized, ApiError::NotAuthorized))
+                }
+            }
+            Outcome::Error(error) => Outcome::Error(error),
+            Outcome::Forward(forward) => Outcome::Forward(forward),
+        }
     }
 }

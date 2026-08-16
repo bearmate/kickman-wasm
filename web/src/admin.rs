@@ -1,4 +1,4 @@
-use api::auth::{Role, User};
+use api::{League, Role, Team, User};
 use iced::{
     Element, Length, Task,
     widget::{
@@ -6,6 +6,7 @@ use iced::{
         text_input,
     },
 };
+use web_sys::js_sys;
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -14,54 +15,162 @@ pub enum Message {
 
     OpenAddUser,
     OpenAddLeague,
-    OpenAddLeagueUser(String),
+    OpenAddTeam(String),
 
     CloseDialog,
     SubmitDialog,
-    DialogNameChanged(String),
-    DialogRoleChanged(Role),
-    DialogSelectionChanged(String),
+    DialogSubmitted,
+
+    DialogTextInput1Changed(String),
+    DialogTextInput2Changed(String),
+    DialogTextInput3Changed(String),
+    DialogTextPickerChanged(String),
+    DialogRolePickerChanged(Role),
+
+    DomainError(String),
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 enum Dialog {
-    #[default]
     None,
-    AddUser,
-    AddLeague,
-    AddLeagueUser(String),
+    AddUser {
+        user: User,
+        password: String,
+    },
+    AddLeague {
+        league: String,
+        season: usize,
+    },
+    AddTeam {
+        team: Team,
+        league: String,
+        season: usize,
+        available: Vec<String>,
+    },
+    Error {
+        message: String,
+    },
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Admin {
     users: Vec<User>,
-    leagues: Vec<String>,
+    leagues: Vec<League>,
 
     dialog: Dialog,
-    dialog_name: String,
-    dialog_role: Option<Role>,
-    dialog_selection: Option<String>,
 }
 
 impl Admin {
-    pub fn loader() -> Task<Message> {
-        Task::none()
+    pub fn season() -> usize {
+        // TODO
+        js_sys::Date::new_0().get_full_year() as usize
     }
 
-    pub fn update(&mut self, msg: Message) {
+    pub fn init() -> Self {
+        Admin {
+            users: Vec::new(),
+            leagues: Vec::new(),
+            dialog: Dialog::None,
+        }
+    }
+
+    pub fn loader() -> Task<Message> {
+        let season = Self::season();
+
+        let load_users = Task::perform(crate::api::get_users(), |result| match result {
+            Ok(users) => Message::UsersLoaded(users),
+            Err(err) => Message::DomainError(err.to_string()),
+        });
+        let load_leagues = Task::perform(crate::api::get_leagues(season), |result| match result {
+            Ok(leagues) => Message::LeaguesLoaded(leagues),
+            Err(err) => Message::DomainError(err.to_string()),
+        });
+
+        Task::batch([load_users, load_leagues])
+    }
+
+    pub fn update(&mut self, msg: Message) -> Task<Message> {
         match msg {
             Message::UsersLoaded(users) => self.users = users,
             Message::LeaguesLoaded(leagues) => self.leagues = leagues,
 
-            Message::OpenAddUser => self.dialog = Dialog::AddUser,
-            Message::OpenAddLeague => self.dialog = Dialog::AddLeague,
-            Message::OpenAddLeagueUser(league) => self.dialog = Dialog::AddLeagueUser(league),
-            Message::CloseDialog => self.clear_dialog(),
-            Message::SubmitDialog => todo!(),
-            Message::DialogNameChanged(name) => self.dialog_name = name,
-            Message::DialogRoleChanged(role) => self.dialog_role = Some(role),
-            Message::DialogSelectionChanged(user) => self.dialog_selection = Some(user),
+            Message::OpenAddUser => {
+                self.dialog = Dialog::AddUser {
+                    user: User {
+                        username: String::new(),
+                        display_name: String::new(),
+                        role: Role::Manager,
+                    },
+                    password: String::new(),
+                }
+            }
+            Message::OpenAddLeague => {
+                self.dialog = Dialog::AddLeague {
+                    league: String::new(),
+                    season: Self::season(),
+                }
+            }
+            Message::OpenAddTeam(league) => {
+                let selected_league = self
+                    .leagues
+                    .iter()
+                    .find(|l| l.name == league)
+                    .expect("League was selected and should exist");
+
+                let league_users: Vec<_> = selected_league
+                    .teams
+                    .iter()
+                    .map(|t| t.username.clone())
+                    .collect();
+
+                let available = self
+                    .users
+                    .iter()
+                    .map(|user| &user.username)
+                    .filter(|user| !league_users.contains(user))
+                    .cloned()
+                    .collect();
+
+                self.dialog = Dialog::AddTeam {
+                    league,
+                    season: Self::season(),
+                    team: Team {
+                        name: String::new(),
+                        username: String::new(),
+                    },
+                    available,
+                }
+            }
+            Message::CloseDialog => self.dialog.clear(),
+            Message::SubmitDialog => return self.dialog.submit(),
+            Message::DomainError(error) => self.dialog = Dialog::Error { message: error },
+            Message::DialogSubmitted => return Self::loader(),
+
+            Message::DialogTextInput1Changed(s) => match &mut self.dialog {
+                Dialog::AddLeague { league, .. } => *league = s,
+                Dialog::AddUser { user, .. } => user.username = s,
+                Dialog::AddTeam { team, .. } => team.name = s,
+                _ => (),
+            },
+            Message::DialogTextInput2Changed(s) => match &mut self.dialog {
+                Dialog::AddUser { user, .. } => user.display_name = s,
+                _ => (),
+            },
+            Message::DialogTextInput3Changed(s) => match &mut self.dialog {
+                Dialog::AddUser { password, .. } => *password = s,
+                _ => (),
+            },
+            Message::DialogTextPickerChanged(s) => match &mut self.dialog {
+                Dialog::AddTeam { team, .. } => team.username = s,
+                _ => (),
+            },
+            Message::DialogRolePickerChanged(role) => match &mut self.dialog {
+                Dialog::AddUser { user, .. } => user.role = role,
+                _ => (),
+            },
         }
+
+        Task::none()
     }
 
     pub fn view(&self) -> Element<'_, Message> {
@@ -89,13 +198,6 @@ impl Admin {
         } else {
             content.into()
         }
-    }
-
-    fn clear_dialog(&mut self) {
-        self.dialog = Dialog::None;
-        self.dialog_name = String::new();
-        self.dialog_role = None;
-        self.dialog_selection = None;
     }
 
     fn users_view(&self) -> Element<'_, Message> {
@@ -167,11 +269,11 @@ impl Admin {
         leagues.into()
     }
 
-    fn league_view<'a>(&'a self, league: &'a String) -> Element<'a, Message> {
+    fn league_view<'a>(&'a self, league: &'a League) -> Element<'a, Message> {
         let header = row![
-            text(league).size(20),
+            text(&league.name).size(20),
             space().width(Length::Fill),
-            button("Add").on_press(Message::OpenAddLeagueUser(league.clone())),
+            button("Add").on_press(Message::OpenAddTeam(league.name.clone())),
             // button("Remove").on_press(|_| todo!()),
         ]
         .spacing(8)
@@ -183,16 +285,16 @@ impl Admin {
             .push(space().height(8))
             .push(rule::horizontal(1));
 
-        if league.users.is_empty() {
+        if league.teams.is_empty() {
             users = users.push(
                 container(text("No users in this league"))
                     .padding([12, 8])
                     .width(Length::Fill),
             );
         } else {
-            for user in &league.users {
+            for team in &league.teams {
                 users = users
-                    .push(self.league_user_row(&league.name, user))
+                    .push(self.league_user_row(&league.name, &team.username))
                     .push(rule::horizontal(1));
             }
         }
@@ -200,9 +302,9 @@ impl Admin {
         container(users).width(Length::Fill).padding([8, 0]).into()
     }
 
-    fn league_user_row<'a>(&'a self, _league: &str, user: &'a LeagueUser) -> Element<'a, Message> {
+    fn league_user_row<'a>(&'a self, _league: &str, user: &'a String) -> Element<'a, Message> {
         row![
-            text(&user.name).size(16),
+            text(user).size(16),
             space().width(Length::Fill),
             // button("Remove").on_press(|_| todo!()),
         ]
@@ -214,11 +316,18 @@ impl Admin {
     fn dialog(&self) -> Option<Element<'_, Message>> {
         match &self.dialog {
             Dialog::None => None,
-            Dialog::AddLeague => Some(
+            Dialog::Error { message } => Some(
+                column![
+                    text(format!("Error: {message}")),
+                    button("OK").on_press(Message::CloseDialog),
+                ]
+                .spacing(16)
+                .into(),
+            ),
+            Dialog::AddLeague { league, .. } => Some(
                 column![
                     text("Add league").size(24),
-                    text_input("League name", &self.dialog_name)
-                        .on_input(Message::DialogNameChanged),
+                    text_input("League name", league).on_input(Message::DialogTextInput1Changed),
                     row![
                         button("Cancel").on_press(Message::CloseDialog),
                         button("Add").on_press(Message::SubmitDialog),
@@ -228,14 +337,18 @@ impl Admin {
                 .spacing(16)
                 .into(),
             ),
-            Dialog::AddUser => Some(
+            Dialog::AddUser { user, password } => Some(
                 column![
                     text("Add user").size(24),
-                    text_input("Username", &self.dialog_name).on_input(Message::DialogNameChanged),
+                    text_input("Username", &user.username)
+                        .on_input(Message::DialogTextInput1Changed),
+                    text_input("Display Name", &user.display_name)
+                        .on_input(Message::DialogTextInput2Changed),
+                    text_input("Password", password).on_input(Message::DialogTextInput3Changed),
                     pick_list(
                         [Role::Manager, Role::Admin],
-                        self.dialog_role,
-                        Message::DialogRoleChanged,
+                        Some(user.role),
+                        Message::DialogRolePickerChanged,
                     ),
                     row![
                         button("Cancel").on_press(Message::CloseDialog),
@@ -246,32 +359,31 @@ impl Admin {
                 .spacing(16)
                 .into(),
             ),
-            Dialog::AddLeagueUser(_) => {
-                let available_users = self
-                    .users
-                    .iter()
-                    .map(|user| user.username.as_str())
-                    .collect::<Vec<_>>();
+            Dialog::AddTeam {
+                team,
+                league,
+                available,
+                ..
+            } => {
+                let selected = if team.username.is_empty() {
+                    None
+                } else {
+                    Some(&team.username)
+                };
 
                 Some(
                     column![
-                        text("Add user to league").size(24),
-                        pick_list(available_users, self.dialog_selection.as_deref(), |user| {
-                            Message::DialogSelectionChanged(user.to_string())
-                        },)
+                        text(format!("Add team to league: {}", league)).size(24),
+                        pick_list(available.as_slice(), selected, |u| {
+                            Message::DialogTextPickerChanged(u.to_string())
+                        })
                         .placeholder("Select user"),
-                        pick_list(
-                            [Role::Admin, Role::Manager],
-                            self.dialog_role,
-                            Message::DialogRoleChanged,
-                        ),
+                        text_input("Team Name", &team.name)
+                            .on_input(Message::DialogTextInput1Changed),
                         row![
                             button("Cancel").on_press(Message::CloseDialog),
-                            button("Add").on_press_maybe(
-                                self.dialog_selection
-                                    .as_ref()
-                                    .map(|_| Message::SubmitDialog)
-                            ),
+                            button("Add")
+                                .on_press_maybe(selected.is_some().then(|| Message::SubmitDialog)),
                         ]
                         .spacing(8),
                     ]
@@ -280,5 +392,44 @@ impl Admin {
                 )
             }
         }
+    }
+}
+
+impl Dialog {
+    fn submit(&mut self) -> Task<Message> {
+        match std::mem::replace(self, Dialog::None) {
+            Dialog::None => Task::none(),
+            Dialog::Error { .. } => Task::none(),
+            Dialog::AddUser { user, password } => Task::perform(
+                crate::api::add_user(user, password.clone()),
+                |result| match result {
+                    Ok(_) => Message::DialogSubmitted,
+                    Err(err) => Message::DomainError(err.to_string()),
+                },
+            ),
+            Dialog::AddLeague { league, season } => Task::perform(
+                crate::api::add_league(league, season),
+                |result| match result {
+                    Ok(_) => Message::DialogSubmitted,
+                    Err(err) => Message::DomainError(err.to_string()),
+                },
+            ),
+            Dialog::AddTeam {
+                team,
+                league,
+                season,
+                ..
+            } => Task::perform(
+                crate::api::add_team(team, league, season),
+                |result| match result {
+                    Ok(_) => Message::DialogSubmitted,
+                    Err(err) => Message::DomainError(err.to_string()),
+                },
+            ),
+        }
+    }
+
+    fn clear(&mut self) {
+        *self = Dialog::None;
     }
 }

@@ -43,25 +43,10 @@ add-user user role="manager":
 
 # Deploy everything
 deploy:
-    #!/usr/bin/env nu
-
-    rm -rf deploy
-    mkdir deploy
-    mkdir deploy/frontend
-
+    rm -rf deploy; mkdir deploy; mkdir deploy/frontend
     cross build --release --package server --target aarch64-unknown-linux-gnu
     cp target/aarch64-unknown-linux-gnu/release/server deploy/kickman-server
-
-    cd web
-    trunk build --release --dist '../deploy/frontend' --public-url /app/
-    cd ..
-
-    cp scripts/install.sh deploy/
-    cp scripts/update.sh deploy/
-    cp scripts/initialize.sh deploy/
-    cp scripts/update-players.sh deploy/
-    cp scripts/kickman.service deploy/
-    cp scripts/kickman.toml deploy/
-
+    cd web; trunk build --release --dist '../deploy/frontend' --public-url /app/
+    cp scripts/* deploy/
     tar -czf kickman-aarch64.tar.gz -C deploy .
     rm -rf deploy

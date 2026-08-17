@@ -226,7 +226,7 @@ impl Builder {
         let content = container(content)
             .width(Length::Fill)
             .height(Length::Fill)
-            .padding(16);
+            .padding(4);
 
         if let Some(msg) = self.message.as_deref() {
             let overlay = container(

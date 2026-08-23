@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 
-use crate::{app::KickMan, cookie::AuthenticatedUser};
-use rocket::{Route, State, fs::NamedFile, get, response::Redirect, routes};
+use crate::{app::KickMan, cookie::AuthenticatedUser, error::ApiError};
+use api::profile::UpdateProfile;
+use rocket::{
+    Route, State, fs::NamedFile, get, post, response::Redirect, routes, serde::json::Json,
+};
 
 mod admin;
 mod auth;
@@ -18,7 +21,33 @@ pub fn all() -> Vec<rocket::Route> {
 }
 
 fn routes() -> Vec<Route> {
-    routes![app, index]
+    routes![app, index, profile]
+}
+
+#[post("/profile", data = "<request>")]
+pub async fn profile(
+    user: AuthenticatedUser,
+    request: Json<UpdateProfile>,
+    state: &State<KickMan>,
+) -> Result<(), ApiError> {
+    let request = request.into_inner();
+    if let Some(password) = request.password {
+        state
+            .update_user_password(
+                &user.username,
+                password.current_password,
+                password.new_password,
+            )
+            .await?;
+    }
+
+    if let Some(display_name) = request.display_name {
+        state
+            .update_user_display_name(&user.username, &display_name.display_name)
+            .await?;
+    }
+
+    Ok(())
 }
 
 #[get("/app/<path..>")]

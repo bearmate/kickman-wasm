@@ -6,6 +6,7 @@ pub mod admin;
 pub mod auth;
 pub mod builder;
 pub mod error;
+pub mod profile;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

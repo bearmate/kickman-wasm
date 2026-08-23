@@ -172,6 +172,37 @@ pub async fn update_user_team(
     Ok(())
 }
 
+pub async fn update_user_display_name(display_name: String) -> Result<()> {
+    let display_name = api::profile::UpdateDisplayName { display_name };
+    let request = api::profile::UpdateProfile {
+        display_name: Some(display_name),
+        ..Default::default()
+    };
+
+    post_data(api::profile::endpoints::PROFILE, &request)
+        .await
+        .context("Display Name Update failed")?;
+
+    Ok(())
+}
+
+pub async fn update_user_password(current_password: String, new_password: String) -> Result<()> {
+    let password = api::profile::UpdatePassword {
+        current_password,
+        new_password,
+    };
+    let request = api::profile::UpdateProfile {
+        password: Some(password),
+        ..Default::default()
+    };
+
+    post_data(api::profile::endpoints::PROFILE, &request)
+        .await
+        .context("Password Update failed")?;
+
+    Ok(())
+}
+
 pub async fn get_users() -> Result<Vec<User>> {
     let response = get(api::admin::endpoints::USERS)
         .await

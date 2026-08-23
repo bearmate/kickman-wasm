@@ -87,4 +87,44 @@ impl DatabaseConnection {
 
         Ok(())
     }
+
+    pub async fn update_user_display_name(
+        &self,
+        username: &str,
+        display_name: &str,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            r#"
+        UPDATE users
+        SET display_name  = ?
+        WHERE username = ?
+        "#,
+        )
+        .bind(display_name)
+        .bind(username)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
+
+    pub async fn update_user_password_hash(
+        &self,
+        username: &str,
+        password_hash: &str,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query(
+            r#"
+        UPDATE users
+        SET password_hash  = ?
+        WHERE username = ?
+        "#,
+        )
+        .bind(password_hash)
+        .bind(username)
+        .execute(&self.pool)
+        .await?;
+
+        Ok(())
+    }
 }

@@ -1,9 +1,7 @@
 set shell := ["nu", "-c"]
 
-export KICKMAN_DATA_DIR := "data"
-export KICKMAN_WEB_DIR := "dist"
-
 export ROCKET_LOG_LEVEL := "normal"
+export ROCKET_CONFIG := "./scripts/kickman.toml"
 
 # Show available recipes when running `just`.
 default:
@@ -14,7 +12,7 @@ build: build-web build-server
 
 # Build the Iced WASM frontend.
 build-web:
-    cd web; trunk build --dist '../{{KICKMAN_WEB_DIR}}' --public-url /app/
+    cd web; trunk build --dist '../dist' --public-url /app/
 
 # Serve the frontend.
 serve:
@@ -35,7 +33,7 @@ run-server:
 # Remove generated artifacts.
 clean:
     cargo clean
-    rm -rf 'KICKMAN_WEB_DIR/web'
+    rm -rf './dist/web'
 
 # Add a user to the database
 add-user user role="manager":

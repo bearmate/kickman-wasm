@@ -103,6 +103,7 @@ impl Builder {
                 self.selected_slot = slot;
                 if let Some(slot) = slot {
                     self.team[slot as usize - 1] = None;
+                    return Task::done(Message::TeamChanged);
                 }
             }
             Message::PlayerSelected(idx) => {
